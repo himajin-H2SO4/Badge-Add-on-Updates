@@ -7,6 +7,12 @@ on:
     paths:
       - updates.json
   workflow_dispatch:
+    inputs:
+      test_only:
+        description: "通信だけをテストする（wikiは更新しない）"
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -22,9 +28,14 @@ jobs:
         env:
           GAS_WEB_APP_URL: https://script.google.com/macros/s/AKfycbyd4A9ASZsclz874KL8Ek5g16q10hE45hNgidjOPxAtmUl_Y-AfyFSNb2TTTSvqLxSkkw/exec
           GAS_WEBHOOK_SECRET: ${{ secrets.GAS_WEBHOOK_SECRET }}
+          TEST_ONLY: ${{ inputs.test_only || 'false' }}
         run: |
           test -n "$GAS_WEBHOOK_SECRET" || { echo "GAS_WEBHOOK_SECRET is not configured"; exit 1; }
-          jq --arg secret "$GAS_WEBHOOK_SECRET" '. + {secret: $secret}' updates.json > payload.json
+          if [ "$TEST_ONLY" = "true" ]; then
+            jq -n --arg secret "$GAS_WEBHOOK_SECRET" '{action:"ping",secret:$secret}' > payload.json
+          else
+            jq --arg secret "$GAS_WEBHOOK_SECRET" '. + {secret: $secret}' updates.json > payload.json
+          fi
           curl --fail-with-body --silent --show-error \
             --location "$GAS_WEB_APP_URL" \
             --request POST \
