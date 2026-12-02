@@ -1,0 +1,32 @@
+name: Sync update history to atwiki
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - updates.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Send update history to GAS
+        env:
+          GAS_WEB_APP_URL: https://script.google.com/macros/s/AKfycbyd4A9ASZsclz874KL8Ek5g16q10hE45hNgidjOPxAtmUl_Y-AfyFSNb2TTTSvqLxSkkw/exec
+          GAS_WEBHOOK_SECRET: ${{ secrets.GAS_WEBHOOK_SECRET }}
+        run: |
+          test -n "$GAS_WEBHOOK_SECRET" || { echo "GAS_WEBHOOK_SECRET is not configured"; exit 1; }
+          curl --fail-with-body --silent --show-error \
+            --location "$GAS_WEB_APP_URL" \
+            --request POST \
+            --header "Content-Type: application/json" \
+            --header "Authorization: Bearer $GAS_WEBHOOK_SECRET" \
+            --data-binary @updates.json
