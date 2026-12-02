@@ -24,9 +24,9 @@ jobs:
           GAS_WEBHOOK_SECRET: ${{ secrets.GAS_WEBHOOK_SECRET }}
         run: |
           test -n "$GAS_WEBHOOK_SECRET" || { echo "GAS_WEBHOOK_SECRET is not configured"; exit 1; }
+          jq --arg secret "$GAS_WEBHOOK_SECRET" '. + {secret: $secret}' updates.json > payload.json
           curl --fail-with-body --silent --show-error \
             --location "$GAS_WEB_APP_URL" \
             --request POST \
             --header "Content-Type: application/json" \
-            --header "Authorization: Bearer $GAS_WEBHOOK_SECRET" \
-            --data-binary @updates.json
+            --data-binary @payload.json
