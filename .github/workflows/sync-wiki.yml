@@ -37,7 +37,6 @@ jobs:
             jq --arg secret "$GAS_WEBHOOK_SECRET" '. + {secret: $secret}' updates.json > payload.json
           fi
           curl --fail-with-body --silent --show-error \
-            --location --post302 "$GAS_WEB_APP_URL" \
-            --request POST \
+            --location "$GAS_WEB_APP_URL" \
             --header "Content-Type: application/json" \
             --data-binary @payload.json
