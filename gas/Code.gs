@@ -594,7 +594,7 @@ function buildBadgePageSource(templateSource,badge,relatedBadges) {
     .filter(item => item.id !== badge.id)
     .map(item => "- [[" + item.name + "]]")
     .join("\n");
-  let source = String(templateSource).replace(/\r\n/g,"\n");
+  let source = removeNotesSectionFromSource(String(templateSource)).source.replace(/\r\n/g,"\n");
   const replacements = [
     ["*バッジ名","*" + badge.name],
     ["アイコン画像【画像URLを記入。使用しない場合は削除】\n",""],
