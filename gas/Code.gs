@@ -566,7 +566,7 @@ function getAllAtwikiPages(service) {
 }
 
 function buildPlaytimeBadgePageSource(templateSource,badge,playtimeBadges) {
-  const hours = String(badge.condition).match(/(\\d+)時間/);
+  const hours = String(badge.condition).match(/(\d+)時間/);
 
   if (!hours) {
     throw new Error("プレイ時間を読み取れません: " + badge.name);
@@ -575,14 +575,14 @@ function buildPlaytimeBadgePageSource(templateSource,badge,playtimeBadges) {
   const related = playtimeBadges
     .filter(item => item.id !== badge.id)
     .map(item => "- [[" + item.name + "]]")
-    .join("\\n");
+    .join("\n");
 
-  let source = String(templateSource).replace(/\\r\\n/g,"\\n");
+  let source = String(templateSource).replace(/\r\n/g,"\n");
   const replacements = [
     ["*バッジ名","*" + badge.name],
-    ["アイコン画像【画像URLを記入。使用しない場合は削除】\\n",""],
+    ["アイコン画像【画像URLを記入。使用しない場合は削除】\n",""],
     ["(概要)","累計プレイ時間に応じて獲得できるバッジです。"],
-    ["(入手条件)\\n(複数ある場合は箇条書き)","累計プレイ時間が" + hours[1] + "時間に達する。"],
+    ["(入手条件)\n(複数ある場合は箇条書き)","累計プレイ時間が" + hours[1] + "時間に達する。"],
     ["(ある場合はコツ 基本管理者が記述する)",""],
     ["(備考)","プレイ時間はアドオンによって計測された累計時間です。"],
     ["(関連バッジのリンク)",related]
