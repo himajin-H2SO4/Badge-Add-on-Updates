@@ -701,7 +701,16 @@ function previewExistingBadgePageUpdates() {
     })),
     note:"このプレビューはページを変更しません。タグは外部連携APIでは更新できないため、タグ追加一覧を手動反映してください。"
   };
-  Logger.log(JSON.stringify(summary,null,2));
+  Logger.log(JSON.stringify({
+    ok:summary.ok,
+    write_performed:summary.write_performed,
+    target_count:summary.target_count,
+    body_update_count:summary.body_update_count,
+    already_updated_count:summary.already_updated_count,
+    skipped_count:summary.skipped_count,
+    tag_addition_count:summary.tag_additions.length,
+    skipped_pages:summary.results.filter(item => item.status !== "ready" && item.status !== "body_already_updated")
+  },null,2));
   return summary;
 }
 
