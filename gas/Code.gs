@@ -573,8 +573,15 @@ function getBadgeCategoryDescription(badge) {
     move:"累計移動距離に応じて獲得できるバッジです。",
     stamp:"スタンプの収集数に応じて獲得できるバッジです。",
     secret:"隠しコマンドの発見数に応じて獲得できるバッジです。",
+    bread:"対象となるパンの種類を集めることで獲得できるバッジです。",
     xmas:"クリスマスイベントに関連するバッジです。",
-    discord:"Discordアカウントとの連携に関するバッジです。"
+    bug:"承認された不具合報告の件数に応じて獲得できるバッジです。",
+    collect:"コレクター系バッジを除く獲得バッジ数に応じて獲得できるバッジです。",
+    admin:"サーバーの運営権限やテスト参加者の登録に関連するバッジです。",
+    idea:"採用されたバッジ案の件数に応じて獲得できるバッジです。",
+    grief:"承認された荒らし通報の件数に応じて獲得できるバッジです。",
+    discord:"Discordアカウントとの連携に関するバッジです。",
+    misc:"特定の条件を満たすことで獲得できるバッジです。"
   };
   return descriptions[badge.category] || null;
 }
@@ -797,7 +804,7 @@ function updateExistingBadgePages() {
   return summary;
 }
 
-function createBadgePages() {
+function getBadgePageCreationPlan() {
   const config = loadWikiInstructions();
   if (!config.enabled) throw new Error("Wiki自動処理が無効になっています。");
   const selectedBadges = config.badges.filter(badge =>
@@ -805,10 +812,10 @@ function createBadgePages() {
     typeof badge.id === "string" &&
     typeof badge.name === "string" &&
     typeof badge.condition === "string" &&
-    badge.hidden === false &&
+    typeof badge.hidden === "boolean" &&
     typeof badge.category === "string"
   );
-  if (selectedBadges.length === 0) throw new Error("通常バッジが登録されていません。");
+  if (selectedBadges.length !== 63) throw new Error("アドオンの登録バッジ数と設定数が一致しません。対象数: " + selectedBadges.length);
   const ids = new Set(selectedBadges.map(badge => badge.id));
   const names = new Set(selectedBadges.map(badge => badge.name));
   if (ids.size !== selectedBadges.length || names.size !== selectedBadges.length) {
@@ -834,64 +841,102 @@ function createBadgePages() {
     throw new Error("テンプレートページの内容を確認できません。");
   }
   const pages = getAllAtwikiPages(service);
-  const existingNames = new Set(pages.map(page => page.pagename));
-  const results = [];
+  const pageMap = new Map(pages.map(page => [page.pagename,page]));
+  const plan = [];
   for (const badge of selectedBadges) {
-    if (existingNames.has(badge.name)) {
-      results.push({
-        id:badge.id,
-        name:badge.name,
-        status:"skipped_existing",
-        pageid:pages.find(page => page.pagename === badge.name)?.pageid ?? null
-      });
+    const existing = pageMap.get(badge.name);
+    if (existing) {
+      plan.push({id:badge.id,name:badge.name,hidden:badge.hidden,category:badge.category,pageid:existing.pageid,status:"skipped_existing"});
       continue;
     }
-    const relatedBadges = selectedBadges.filter(item => item.category === badge.category);
-    const body = buildBadgePageSource(template.source,badge,relatedBadges);
+    try {
+      const relatedBadges = selectedBadges.filter(item => item.category === badge.category);
+      const body = buildBadgePageSource(template.source,badge,relatedBadges);
+      plan.push({id:badge.id,name:badge.name,hidden:badge.hidden,category:badge.category,body:body,status:"ready"});
+    } catch (error) {
+      plan.push({id:badge.id,name:badge.name,hidden:badge.hidden,category:badge.category,status:"skipped_invalid",detail:error.message});
+    }
+  }
+  return {service:service,plan:plan};
+}
+
+function previewBadgePages() {
+  const result = getBadgePageCreationPlan();
+  const invalid = result.plan.filter(item => item.status !== "ready" && item.status !== "skipped_existing");
+  const summary = {
+    ok:invalid.length === 0,
+    write_performed:false,
+    registered_count:result.plan.length,
+    existing_count:result.plan.filter(item => item.status === "skipped_existing").length,
+    create_count:result.plan.filter(item => item.status === "ready").length,
+    hidden_create_count:result.plan.filter(item => item.status === "ready" && item.hidden).length,
+    normal_create_count:result.plan.filter(item => item.status === "ready" && !item.hidden).length,
+    skipped_count:invalid.length,
+    results:result.plan.map(item => ({id:item.id,name:item.name,hidden:item.hidden,pageid:item.pageid || null,status:item.status,detail:item.detail || null})),
+    note:"プレビューのみです。Wikiページの作成・編集・閲覧権限変更は行っていません。"
+  };
+  Logger.log(JSON.stringify(summary,null,2));
+  return summary;
+}
+
+function createBadgePages() {
+  const result = getBadgePageCreationPlan();
+  const invalid = result.plan.filter(item => item.status !== "ready" && item.status !== "skipped_existing");
+  if (invalid.length) throw new Error("ページ作成前の検証に失敗しました: " + JSON.stringify(invalid.map(item => ({id:item.id,name:item.name,status:item.status,detail:item.detail}))));
+  const outcomes = [];
+  for (const item of result.plan) {
+    if (item.status === "skipped_existing") {
+      outcomes.push({id:item.id,name:item.name,hidden:item.hidden,pageid:item.pageid,status:"skipped_existing"});
+      continue;
+    }
     const idempotencyKey = Utilities.base64EncodeWebSafe(
       Utilities.computeDigest(
         Utilities.DigestAlgorithm.SHA_256,
-        "badge-page:" + badge.id + ":" + body
+        "badge-page:" + item.id + ":" + item.body
       )
     ).replace(/=+$/,"");
     const createResponse = UrlFetchApp.fetch("https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages",{
       method:"post",
       contentType:"application/json",
       headers:{
-        Authorization:"Bearer " + service.getAccessToken(),
+        Authorization:"Bearer " + result.service.getAccessToken(),
         Accept:"application/json",
         "User-Agent":"Badge-Wiki-Sync/1.0",
         "Idempotency-Key":idempotencyKey
       },
-      payload:JSON.stringify({pagename:badge.name,body:body}),
+      payload:JSON.stringify({pagename:item.name,body:item.body}),
       muteHttpExceptions:true
     });
     const createStatus = createResponse.getResponseCode();
     const createText = createResponse.getContentText();
+    if (createStatus === 409) {
+      outcomes.push({id:item.id,name:item.name,hidden:item.hidden,status:"skipped_conflict"});
+      continue;
+    }
     if (createStatus !== 201) {
-      if (createStatus === 409) {
-        results.push({id:badge.id,name:badge.name,status:"skipped_conflict"});
-        existingNames.add(badge.name);
-        continue;
-      }
-      throw new Error("ページ作成失敗: " + badge.name + " HTTP " + createStatus + ": " + createText);
+      outcomes.push({id:item.id,name:item.name,hidden:item.hidden,status:"create_failed",detail:"HTTP " + createStatus + ": " + createText});
+      continue;
     }
     const created = JSON.parse(createText);
-    if (!created.data || typeof created.data.pageid !== "number" || created.data.pagename !== badge.name) {
-      throw new Error("作成結果を確認できません: " + badge.name + " / " + createText);
+    if (!created.data || typeof created.data.pageid !== "number" || created.data.pagename !== item.name) {
+      outcomes.push({id:item.id,name:item.name,hidden:item.hidden,status:"create_result_unconfirmed"});
+      continue;
     }
-    existingNames.add(badge.name);
-    results.push({id:badge.id,name:badge.name,status:"created",pageid:created.data.pageid});
+    outcomes.push({id:item.id,name:item.name,hidden:item.hidden,pageid:created.data.pageid,status:"created"});
   }
-  const result = {
-    ok:true,
-    selected_count:selectedBadges.length,
-    created_count:results.filter(item => item.status === "created").length,
-    skipped_count:results.filter(item => item.status !== "created").length,
-    results:results
+  const summary = {
+    ok:outcomes.every(item => item.status === "created" || item.status === "skipped_existing" || item.status === "skipped_conflict"),
+    write_performed:true,
+    registered_count:result.plan.length,
+    created_count:outcomes.filter(item => item.status === "created").length,
+    hidden_created_count:outcomes.filter(item => item.status === "created" && item.hidden).length,
+    normal_created_count:outcomes.filter(item => item.status === "created" && !item.hidden).length,
+    skipped_count:outcomes.filter(item => item.status !== "created").length,
+    results:outcomes,
+    permission_note:"隠しバッジの閲覧権限はこのAPIでは変更できません。作成後に@wiki管理画面からメンバー限定へ変更してください。"
   };
-  Logger.log(JSON.stringify(result,null,2));
-  return result;
+  Logger.log(JSON.stringify(summary,null,2));
+  return summary;
 }
 
 
