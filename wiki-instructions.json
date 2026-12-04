@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "enabled": true,
+  "source": {
+    "github": true,
+    "wiki": true,
+    "compare_both": true
+  },
+  "target": {
+    "type": "badge_pages",
+    "action": "create_missing_only"
+  },
+  "template": {
+    "page_name": "バッジ解説テンプレート",
+    "page_id": 23
+  },
+  "rules": {
+    "only_process_listed_badges": true,
+    "never_guess_unknown_information": true,
+    "skip_when_information_is_insufficient": true,
+    "never_overwrite_existing_pages": true,
+    "preserve_template_structure": true
+  },
+  "badges": []
+}
