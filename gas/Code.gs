@@ -586,13 +586,13 @@ function buildBadgePageSource(templateSource,badge,relatedBadges) {
   const related = relatedBadges
     .filter(item => item.id !== badge.id)
     .map(item => "- [[" + item.name + "]]")
-    .join("\\n");
-  let source = String(templateSource).replace(/\\r\\n/g,"\\n");
+    .join("\n");
+  let source = String(templateSource).replace(/\r\n/g,"\n");
   const replacements = [
     ["*バッジ名","*" + badge.name],
-    ["アイコン画像【画像URLを記入。使用しない場合は削除】\\n",""],
+    ["アイコン画像【画像URLを記入。使用しない場合は削除】\n",""],
     ["(概要)",description],
-    ["(入手条件)\\n(複数ある場合は箇条書き)",badge.condition + "。"],
+    ["(入手条件)\n(複数ある場合は箇条書き)",badge.condition + "。"],
     ["(ある場合はコツ 基本管理者が記述する)",""],
     ["(備考)",""],
     ["(関連バッジのリンク)",related]
