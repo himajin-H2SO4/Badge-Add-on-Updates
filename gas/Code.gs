@@ -519,3 +519,218 @@ function testAtwikiLatestPageRead() {
 
   return data;
 }
+
+function getAllAtwikiPages(service) {
+  const baseUrl = "https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages";
+  const pages = [];
+  let cursor = null;
+  let pageCount = 0;
+
+  do {
+    let url = baseUrl + "?limit=100";
+    if (cursor) url += "&cursor=" + encodeURIComponent(cursor);
+
+    const response = UrlFetchApp.fetch(url,{
+      method:"get",
+      headers:{
+        Authorization:"Bearer " + service.getAccessToken(),
+        Accept:"application/json",
+        "User-Agent":"Badge-Wiki-Sync/1.0"
+      },
+      muteHttpExceptions:true
+    });
+
+    const status = response.getResponseCode();
+    const responseText = response.getContentText();
+
+    if (status !== 200) {
+      throw new Error("Wikiページ一覧取得失敗 HTTP " + status + ": " + responseText);
+    }
+
+    const data = JSON.parse(responseText);
+
+    if (!Array.isArray(data.items)) {
+      throw new Error("Wikiページ一覧の形式が不正です。");
+    }
+
+    pages.push(...data.items);
+    cursor = data.next_cursor ?? null;
+    pageCount++;
+
+    if (pageCount > 100) {
+      throw new Error("ページ一覧の取得回数が上限を超えました。");
+    }
+  } while (cursor);
+
+  return pages;
+}
+
+function buildPlaytimeBadgePageSource(templateSource,badge,playtimeBadges) {
+  const hours = String(badge.condition).match(/(\\d+)時間/);
+
+  if (!hours) {
+    throw new Error("プレイ時間を読み取れません: " + badge.name);
+  }
+
+  const related = playtimeBadges
+    .filter(item => item.id !== badge.id)
+    .map(item => "- [[" + item.name + "]]")
+    .join("\\n");
+
+  let source = String(templateSource).replace(/\\r\\n/g,"\\n");
+  const replacements = [
+    ["*バッジ名","*" + badge.name],
+    ["アイコン画像【画像URLを記入。使用しない場合は削除】\\n",""],
+    ["(概要)","累計プレイ時間に応じて獲得できるバッジです。"],
+    ["(入手条件)\\n(複数ある場合は箇条書き)","累計プレイ時間が" + hours[1] + "時間に達する。"],
+    ["(ある場合はコツ 基本管理者が記述する)",""],
+    ["(備考)","プレイ時間はアドオンによって計測された累計時間です。"],
+    ["(関連バッジのリンク)",related]
+  ];
+
+  for (const [before,after] of replacements) {
+    if (!source.includes(before)) {
+      throw new Error("テンプレート内に置換対象がありません: " + before);
+    }
+    source = source.replace(before,after);
+  }
+
+  return source;
+}
+
+function createPlaytimeBadgePages() {
+  const config = loadWikiInstructions();
+
+  if (!config.enabled) {
+    throw new Error("Wiki自動処理が無効になっています。");
+  }
+
+  const playtimeBadges = config.badges.filter(badge =>
+    badge &&
+    typeof badge.id === "string" &&
+    /^play-[1-7]$/.test(badge.id) &&
+    typeof badge.name === "string" &&
+    typeof badge.condition === "string"
+  );
+
+  if (playtimeBadges.length !== 7) {
+    throw new Error("プレイ時間系バッジ7種類が正しく登録されていません。");
+  }
+
+  const ids = new Set(playtimeBadges.map(badge => badge.id));
+  const names = new Set(playtimeBadges.map(badge => badge.name));
+
+  if (ids.size !== 7 || names.size !== 7) {
+    throw new Error("プレイ時間系バッジのIDまたは名前が重複しています。");
+  }
+
+  const service = getAtwikiService();
+
+  if (!service.hasAccess()) {
+    throw new Error("atwiki OAuth認証が確認できません。");
+  }
+
+  const templateUrl = "https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages/23";
+  const templateResponse = UrlFetchApp.fetch(templateUrl,{
+    method:"get",
+    headers:{
+      Authorization:"Bearer " + service.getAccessToken(),
+      Accept:"application/json",
+      "User-Agent":"Badge-Wiki-Sync/1.0"
+    },
+    muteHttpExceptions:true
+  });
+
+  const templateStatus = templateResponse.getResponseCode();
+  const templateText = templateResponse.getContentText();
+
+  if (templateStatus !== 200) {
+    throw new Error("テンプレート取得失敗 HTTP " + templateStatus + ": " + templateText);
+  }
+
+  const template = JSON.parse(templateText);
+
+  if (template.pageid !== 23 || typeof template.source !== "string" || !template.source.includes("(概要)") || !template.source.includes("(入手条件)")) {
+    throw new Error("テンプレートページの内容を確認できません。");
+  }
+
+  const pages = getAllAtwikiPages(service);
+  const existingNames = new Set(pages.map(page => page.pagename));
+  const results = [];
+
+  for (const badge of playtimeBadges) {
+    if (existingNames.has(badge.name)) {
+      results.push({
+        id:badge.id,
+        name:badge.name,
+        status:"skipped_existing",
+        pageid:pages.find(page => page.pagename === badge.name)?.pageid ?? null
+      });
+      continue;
+    }
+
+    const body = buildPlaytimeBadgePageSource(template.source,badge,playtimeBadges);
+    const idempotencyKey = Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(
+        Utilities.DigestAlgorithm.SHA_256,
+        "playtime-badge-page:" + badge.id + ":" + body
+      )
+    ).replace(/=+$/,"");
+
+    const createResponse = UrlFetchApp.fetch("https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages",{
+      method:"post",
+      contentType:"application/json",
+      headers:{
+        Authorization:"Bearer " + service.getAccessToken(),
+        Accept:"application/json",
+        "User-Agent":"Badge-Wiki-Sync/1.0",
+        "Idempotency-Key":idempotencyKey
+      },
+      payload:JSON.stringify({
+        pagename:badge.name,
+        body:body
+      }),
+      muteHttpExceptions:true
+    });
+
+    const createStatus = createResponse.getResponseCode();
+    const createText = createResponse.getContentText();
+
+    if (createStatus !== 201) {
+      if (createStatus === 409) {
+        results.push({
+          id:badge.id,
+          name:badge.name,
+          status:"skipped_conflict"
+        });
+        existingNames.add(badge.name);
+        continue;
+      }
+      throw new Error("ページ作成失敗: " + badge.name + " HTTP " + createStatus + ": " + createText);
+    }
+
+    const created = JSON.parse(createText);
+
+    if (!created.data || typeof created.data.pageid !== "number" || created.data.pagename !== badge.name) {
+      throw new Error("作成結果を確認できません: " + badge.name + " / " + createText);
+    }
+
+    existingNames.add(badge.name);
+    results.push({
+      id:badge.id,
+      name:badge.name,
+      status:"created",
+      pageid:created.data.pageid
+    });
+  }
+
+  const result = {
+    ok:true,
+    created_count:results.filter(item => item.status === "created").length,
+    skipped_count:results.filter(item => item.status !== "created").length,
+    results:results
+  };
+
+  Logger.log(JSON.stringify(result,null,2));
+  return result;
+}
