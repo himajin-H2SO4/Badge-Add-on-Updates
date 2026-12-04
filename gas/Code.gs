@@ -652,11 +652,13 @@ function getExistingBadgePageUpdatePlan() {
     const source = page.source.replace(/\r\n/g,"\n");
     const expectedHeading = "*" + badge.name;
     const lines = source.split("\n");
-    if (lines[0] !== expectedHeading || lines[1] !== "----") {
+    const hasRemovableHeading = lines[0] === expectedHeading && lines[1] === "----";
+    const alreadyInRequestedFormat = lines[0] === "### 概要";
+    if (!hasRemovableHeading && !alreadyInRequestedFormat) {
       plan.push({id:badge.id,name:badge.name,category:badge.category,pageid:page.pageid,status:"skipped_format"});
       continue;
     }
-    const updatedSource = lines.slice(2).join("\n").replace(/^\n+/,"");
+    const updatedSource = hasRemovableHeading ? lines.slice(2).join("\n").replace(/^\n+/,"") : source;
     const currentTags = typeof page.tags === "string" ? page.tags.split(",").map(tag => tag.trim()).filter(Boolean) : [];
     const requiredTags = ["バッジ","カテゴリ-" + badge.category];
     const missingTags = requiredTags.filter(tag => !currentTags.includes(tag));
