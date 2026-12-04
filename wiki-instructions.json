@@ -21,5 +21,44 @@
     "never_overwrite_existing_pages": true,
     "preserve_template_structure": true
   },
-  "badges": []
+  "badges": [
+    {
+      "id": "play-1",
+      "name": "はじめの一歩",
+      "condition": "プレイ時間5時間",
+      "existing_page_id": 24
+    },
+    {
+      "id": "play-2",
+      "name": "常連プレイヤー",
+      "condition": "プレイ時間10時間",
+      "existing_page_id": 25
+    },
+    {
+      "id": "play-3",
+      "name": "ベテランプレイヤー",
+      "condition": "プレイ時間30時間",
+      "existing_page_id": 26
+    },
+    {
+      "id": "play-4",
+      "name": "熟練プレイヤー",
+      "condition": "プレイ時間50時間"
+    },
+    {
+      "id": "play-5",
+      "name": "伝説のプレイヤー",
+      "condition": "プレイ時間100時間"
+    },
+    {
+      "id": "play-6",
+      "name": "極めしプレイヤー",
+      "condition": "プレイ時間300時間"
+    },
+    {
+      "id": "play-7",
+      "name": "不朽のプレイヤー",
+      "condition": "プレイ時間500時間"
+    }
+  ]
 }
