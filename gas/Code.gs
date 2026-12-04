@@ -654,7 +654,8 @@ function getExistingBadgePageUpdatePlan() {
     const leadingTrimmedSource = source.replace(/^(?:[\\t ]*\\n)+/,"");
     const lines = leadingTrimmedSource.split("\n");
     const hasRemovableHeading = lines[0] === expectedHeading && lines[1] === "----";
-    const alreadyInRequestedFormat = lines[0] === "### 概要";
+    const firstLine = lines[0].trim();
+    const alreadyInRequestedFormat = firstLine === "### 概要" || firstLine === "**概要";
     if (!hasRemovableHeading && !alreadyInRequestedFormat) {
       plan.push({id:badge.id,name:badge.name,category:badge.category,pageid:page.pageid,status:"skipped_format"});
       continue;
