@@ -588,6 +588,11 @@ function buildBadgePageSource(templateSource,badge,relatedBadges) {
     .map(item => "- [[" + item.name + "]]")
     .join("\n");
   let source = String(templateSource).replace(/\r\n/g,"\n");
+  if (badge.category !== "play") {
+    const headingAndRule = "*バッジ名\n----\n";
+    if (!source.includes(headingAndRule)) throw new Error("テンプレートの冒頭見出しまたは水平線が見つかりません。");
+    source = source.replace(headingAndRule,"");
+  }
   const replacements = [
     ["*バッジ名","*" + badge.name],
     ["アイコン画像【画像URLを記入。使用しない場合は削除】\n",""],
