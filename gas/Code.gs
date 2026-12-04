@@ -588,11 +588,6 @@ function buildBadgePageSource(templateSource,badge,relatedBadges) {
     .map(item => "- [[" + item.name + "]]")
     .join("\n");
   let source = String(templateSource).replace(/\r\n/g,"\n");
-  if (badge.category !== "play") {
-    const headingAndRule = "*バッジ名\n----\n";
-    if (!source.includes(headingAndRule)) throw new Error("テンプレートの冒頭見出しまたは水平線が見つかりません。");
-    source = source.replace(headingAndRule,"");
-  }
   const replacements = [
     ["*バッジ名","*" + badge.name],
     ["アイコン画像【画像URLを記入。使用しない場合は削除】\n",""],
@@ -607,6 +602,187 @@ function buildBadgePageSource(templateSource,badge,relatedBadges) {
     source = source.replace(before,after);
   }
   return source;
+}
+
+
+function getExistingBadgePageUpdatePlan() {
+  const config = loadWikiInstructions();
+  if (!config.enabled) throw new Error("Wiki自動処理が無効になっています。");
+  const badges = config.badges.filter(badge =>
+    badge &&
+    typeof badge.id === "string" &&
+    typeof badge.name === "string" &&
+    typeof badge.category === "string" &&
+    badge.hidden === false &&
+    badge.category !== "play"
+  );
+  if (badges.length === 0) throw new Error("更新対象のバッジがありません。");
+  const service = getAtwikiService();
+  if (!service.hasAccess()) throw new Error("atwiki OAuth認証が確認できません。");
+  const pages = getAllAtwikiPages(service);
+  const pageMap = new Map(pages.map(page => [page.pagename,page]));
+  const plan = [];
+  for (const badge of badges) {
+    const listedPage = pageMap.get(badge.name);
+    if (!listedPage || typeof listedPage.pageid !== "number") {
+      plan.push({id:badge.id,name:badge.name,category:badge.category,status:"page_not_found"});
+      continue;
+    }
+    const url = "https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages/" + listedPage.pageid;
+    const response = UrlFetchApp.fetch(url,{
+      method:"get",
+      headers:{
+        Authorization:"Bearer " + service.getAccessToken(),
+        Accept:"application/json",
+        "User-Agent":"Badge-Wiki-Sync/1.0"
+      },
+      muteHttpExceptions:true
+    });
+    const status = response.getResponseCode();
+    const responseText = response.getContentText();
+    if (status !== 200) {
+      plan.push({id:badge.id,name:badge.name,category:badge.category,pageid:listedPage.pageid,status:"read_failed",detail:"HTTP " + status + ": " + responseText});
+      continue;
+    }
+    const page = JSON.parse(responseText);
+    if (page.pageid !== listedPage.pageid || typeof page.source !== "string" || !page.etag) {
+      plan.push({id:badge.id,name:badge.name,category:badge.category,pageid:listedPage.pageid,status:"invalid_page_data"});
+      continue;
+    }
+    const source = page.source.replace(/\r\n/g,"\n");
+    const expectedHeading = "*" + badge.name;
+    const lines = source.split("\n");
+    if (lines[0] !== expectedHeading || lines[1] !== "----") {
+      plan.push({id:badge.id,name:badge.name,category:badge.category,pageid:page.pageid,status:"skipped_format"});
+      continue;
+    }
+    const updatedSource = lines.slice(2).join("\n").replace(/^\n+/,"");
+    const currentTags = typeof page.tags === "string" ? page.tags.split(",").map(tag => tag.trim()).filter(Boolean) : [];
+    const requiredTags = ["バッジ","カテゴリ-" + badge.category];
+    const missingTags = requiredTags.filter(tag => !currentTags.includes(tag));
+    plan.push({
+      id:badge.id,
+      name:badge.name,
+      category:badge.category,
+      pageid:page.pageid,
+      etag:page.etag,
+      body:updatedSource,
+      body_changed:updatedSource !== source,
+      current_tags:currentTags,
+      tags_to_add:missingTags,
+      status:updatedSource === source ? "body_already_updated" : "ready"
+    });
+  }
+  return {service:service,plan:plan};
+}
+
+function previewExistingBadgePageUpdates() {
+  const result = getExistingBadgePageUpdatePlan();
+  const summary = {
+    ok:true,
+    write_performed:false,
+    target_count:result.plan.length,
+    body_update_count:result.plan.filter(item => item.status === "ready").length,
+    already_updated_count:result.plan.filter(item => item.status === "body_already_updated").length,
+    skipped_count:result.plan.filter(item => item.status !== "ready" && item.status !== "body_already_updated").length,
+    tag_additions:result.plan.filter(item => item.tags_to_add && item.tags_to_add.length).map(item => ({
+      name:item.name,
+      tags:item.tags_to_add
+    })),
+    results:result.plan.map(item => ({
+      id:item.id,
+      name:item.name,
+      category:item.category,
+      pageid:item.pageid || null,
+      status:item.status,
+      tags_to_add:item.tags_to_add || []
+    })),
+    note:"このプレビューはページを変更しません。タグは外部連携APIでは更新できないため、タグ追加一覧を手動反映してください。"
+  };
+  Logger.log(JSON.stringify(summary,null,2));
+  return summary;
+}
+
+function updateExistingBadgePages() {
+  const result = getExistingBadgePageUpdatePlan();
+  const service = result.service;
+  const outcomes = [];
+  for (const item of result.plan) {
+    if (item.status !== "ready") {
+      outcomes.push({
+        id:item.id,
+        name:item.name,
+        pageid:item.pageid || null,
+        status:item.status,
+        tags_to_add:item.tags_to_add || []
+      });
+      continue;
+    }
+    const idempotencyKey = Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(
+        Utilities.DigestAlgorithm.SHA_256,
+        "existing-badge-page:" + item.id + ":" + item.body
+      )
+    ).replace(/=+$/,"");
+    const response = UrlFetchApp.fetch("https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages/" + item.pageid,{
+      method:"put",
+      contentType:"application/json",
+      headers:{
+        Authorization:"Bearer " + service.getAccessToken(),
+        Accept:"application/json",
+        "User-Agent":"Badge-Wiki-Sync/1.0",
+        "If-Match":item.etag,
+        "Idempotency-Key":idempotencyKey
+      },
+      payload:JSON.stringify({body:item.body}),
+      muteHttpExceptions:true
+    });
+    const status = response.getResponseCode();
+    const responseText = response.getContentText();
+    if (status !== 200) {
+      outcomes.push({
+        id:item.id,
+        name:item.name,
+        pageid:item.pageid,
+        status:"update_failed",
+        detail:"HTTP " + status + ": " + responseText,
+        tags_to_add:item.tags_to_add
+      });
+      continue;
+    }
+    const updated = JSON.parse(responseText);
+    if (!updated.data || updated.data.pageid !== item.pageid) {
+      outcomes.push({
+        id:item.id,
+        name:item.name,
+        pageid:item.pageid,
+        status:"update_result_unconfirmed",
+        tags_to_add:item.tags_to_add
+      });
+      continue;
+    }
+    outcomes.push({
+      id:item.id,
+      name:item.name,
+      pageid:item.pageid,
+      status:"updated",
+      tags_to_add:item.tags_to_add
+    });
+  }
+  const summary = {
+    ok:outcomes.every(item => item.status === "updated" || item.status === "body_already_updated"),
+    write_performed:true,
+    updated_count:outcomes.filter(item => item.status === "updated").length,
+    skipped_count:outcomes.filter(item => item.status !== "updated").length,
+    tag_additions:outcomes.filter(item => item.tags_to_add && item.tags_to_add.length).map(item => ({
+      name:item.name,
+      tags:item.tags_to_add
+    })),
+    results:outcomes,
+    note:"本文のみ更新しました。タグは外部連携APIでは更新できないため、tag_additionsを手動反映してください。"
+  };
+  Logger.log(JSON.stringify(summary,null,2));
+  return summary;
 }
 
 function createBadgePages() {
