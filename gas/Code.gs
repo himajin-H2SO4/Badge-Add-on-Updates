@@ -291,6 +291,107 @@ function syncAtwikiLatestPage(updates) {
   return result.data;
 }
 
+
+function loadWikiInstructions() {
+  const url = "https://raw.githubusercontent.com/himajin-H2SO4/Badge-Add-on-Updates/main/wiki-instructions.json";
+  const response = UrlFetchApp.fetch(url,{
+    method:"get",
+    headers:{
+      Accept:"application/json",
+      "User-Agent":"Badge-Wiki-Sync/1.0"
+    },
+    muteHttpExceptions:true
+  });
+
+  const status = response.getResponseCode();
+
+  if (status !== 200) {
+    throw new Error("GitHub設定ファイル取得失敗 HTTP " + status);
+  }
+
+  let config;
+
+  try {
+    config = JSON.parse(response.getContentText());
+  } catch (error) {
+    throw new Error("wiki-instructions.jsonのJSON形式が不正です: " + error.message);
+  }
+
+  validateWikiInstructions(config);
+  return config;
+}
+
+function validateWikiInstructions(config) {
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    throw new Error("Wiki設定の形式が不正です。");
+  }
+
+  if (config.schema_version !== 1) {
+    throw new Error("未対応のschema_versionです。");
+  }
+
+  if (typeof config.enabled !== "boolean") {
+    throw new Error("enabledはtrueまたはfalseで指定してください。");
+  }
+
+  if (!config.source || config.source.github !== true || config.source.wiki !== true || config.source.compare_both !== true) {
+    throw new Error("source設定が不正です。");
+  }
+
+  if (!config.target || config.target.type !== "badge_pages" || config.target.action !== "create_missing_only") {
+    throw new Error("target設定が不正です。");
+  }
+
+  if (!config.template || config.template.page_name !== "バッジ解説テンプレート" || config.template.page_id !== 23) {
+    throw new Error("テンプレート設定が不正です。");
+  }
+
+  const requiredRules = [
+    "only_process_listed_badges",
+    "never_guess_unknown_information",
+    "skip_when_information_is_insufficient",
+    "never_overwrite_existing_pages",
+    "preserve_template_structure"
+  ];
+
+  if (!config.rules || typeof config.rules !== "object") {
+    throw new Error("rules設定がありません。");
+  }
+
+  for (const rule of requiredRules) {
+    if (config.rules[rule] !== true) {
+      throw new Error("必須ルールが有効になっていません: " + rule);
+    }
+  }
+
+  if (!Array.isArray(config.badges)) {
+    throw new Error("badgesは配列で指定してください。");
+  }
+
+  if (config.badges.length > 200) {
+    throw new Error("登録できるバッジ数の上限を超えています。");
+  }
+
+  return true;
+}
+
+function testLoadWikiInstructions() {
+  const config = loadWikiInstructions();
+
+  const result = {
+    ok:true,
+    enabled:config.enabled,
+    schema_version:config.schema_version,
+    template_page_id:config.template.page_id,
+    badge_count:config.badges.length,
+    page_creation_performed:false,
+    message:"GitHubのWiki設定を正常に読み込みました。Wikiページの作成・編集は行っていません。"
+  };
+
+  Logger.log(JSON.stringify(result,null,2));
+  return result;
+}
+
 function getAtwikiService() {
   const properties = PropertiesService.getScriptProperties();
   const clientId = properties.getProperty("ATWIKI_CLIENT_ID");
