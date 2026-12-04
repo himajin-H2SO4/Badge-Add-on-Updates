@@ -897,10 +897,10 @@ function createBadgePages() {
 
 
 function removeNotesSectionFromSource(source) {
-  const normalized = String(source).replace(/\\r\\n/g,"\\n");
-  const lines = normalized.split("\\n");
-  const headingPattern = /^(?:\\*{1,6}|#{1,6})\\s*備考\\s*$/;
-  const anyHeadingPattern = /^(?:\\*{1,6}|#{1,6})\\s*.+$/;
+  const normalized = String(source).replace(/\r\n/g,"\n");
+  const lines = normalized.split("\n");
+  const headingPattern = /^(?:\*{1,6}|#{1,6})\s*備考\s*$/;
+  const anyHeadingPattern = /^(?:\*{1,6}|#{1,6})\s*.+$/;
   const start = lines.findIndex(line => headingPattern.test(line.trim()));
   if (start === -1) return {source:normalized,changed:false,found:false};
   let end = lines.length;
@@ -915,7 +915,7 @@ function removeNotesSectionFromSource(source) {
   while (before.length && before[before.length - 1].trim() === "") before.pop();
   while (after.length && after[0].trim() === "") after.shift();
   const result = before.concat(after);
-  return {source:result.join("\\n").replace(/\\n{3,}/g,"\\n\\n"),changed:true,found:true};
+  return {source:result.join("\n").replace(/\n{3,}/g,"\n\n"),changed:true,found:true};
 }
 
 function getBadgeNotesRemovalPlan() {
