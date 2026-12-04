@@ -594,7 +594,6 @@ function buildBadgePageSource(templateSource,badge,relatedBadges) {
     ["(概要)",description],
     ["(入手条件)\n(複数ある場合は箇条書き)",badge.condition + "。"],
     ["(ある場合はコツ 基本管理者が記述する)",""],
-    ["(備考)",""],
     ["(関連バッジのリンク)",related]
   ];
   for (const [before,after] of replacements) {
@@ -895,3 +894,170 @@ function createBadgePages() {
   return result;
 }
 
+
+
+function removeNotesSectionFromSource(source) {
+  const normalized = String(source).replace(/\\r\\n/g,"\\n");
+  const lines = normalized.split("\\n");
+  const headingPattern = /^(?:\\*{1,6}|#{1,6})\\s*備考\\s*$/;
+  const anyHeadingPattern = /^(?:\\*{1,6}|#{1,6})\\s*.+$/;
+  const start = lines.findIndex(line => headingPattern.test(line.trim()));
+  if (start === -1) return {source:normalized,changed:false,found:false};
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (anyHeadingPattern.test(lines[i].trim())) {
+      end = i;
+      break;
+    }
+  }
+  const before = lines.slice(0,start);
+  const after = lines.slice(end);
+  while (before.length && before[before.length - 1].trim() === "") before.pop();
+  while (after.length && after[0].trim() === "") after.shift();
+  const result = before.concat(after);
+  return {source:result.join("\\n").replace(/\\n{3,}/g,"\\n\\n"),changed:true,found:true};
+}
+
+function getBadgeNotesRemovalPlan() {
+  const config = loadWikiInstructions();
+  if (!config.enabled) throw new Error("Wiki自動処理が無効になっています。");
+  const badges = config.badges.filter(badge =>
+    badge &&
+    typeof badge.id === "string" &&
+    typeof badge.name === "string" &&
+    typeof badge.category === "string" &&
+    badge.hidden === false &&
+    badge.category !== "play"
+  );
+  if (badges.length !== 31) throw new Error("対象バッジ数が想定と異なります。対象数: " + badges.length);
+  const service = getAtwikiService();
+  if (!service.hasAccess()) throw new Error("atwiki OAuth認証が確認できません。");
+  const pages = getAllAtwikiPages(service);
+  const pageMap = new Map(pages.map(page => [page.pagename,page]));
+  const targets = [{name:"バッジ解説テンプレート",pageid:23,type:"template"}];
+  for (const badge of badges) {
+    const listedPage = pageMap.get(badge.name);
+    if (!listedPage || typeof listedPage.pageid !== "number") {
+      targets.push({id:badge.id,name:badge.name,category:badge.category,status:"page_not_found"});
+      continue;
+    }
+    targets.push({id:badge.id,name:badge.name,category:badge.category,pageid:listedPage.pageid,type:"badge"});
+  }
+  const plan = [];
+  for (const target of targets) {
+    if (target.status) {
+      plan.push(target);
+      continue;
+    }
+    const url = "https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages/" + target.pageid;
+    const response = UrlFetchApp.fetch(url,{
+      method:"get",
+      headers:{
+        Authorization:"Bearer " + service.getAccessToken(),
+        Accept:"application/json",
+        "User-Agent":"Badge-Wiki-Sync/1.0"
+      },
+      muteHttpExceptions:true
+    });
+    const status = response.getResponseCode();
+    const responseText = response.getContentText();
+    if (status !== 200) {
+      plan.push({id:target.id || null,name:target.name,pageid:target.pageid,status:"read_failed",detail:"HTTP " + status + ": " + responseText});
+      continue;
+    }
+    const page = JSON.parse(responseText);
+    if (page.pageid !== target.pageid || typeof page.source !== "string" || !page.etag) {
+      plan.push({id:target.id || null,name:target.name,pageid:target.pageid,status:"invalid_page_data"});
+      continue;
+    }
+    const removal = removeNotesSectionFromSource(page.source);
+    plan.push({
+      id:target.id || null,
+      name:target.name,
+      category:target.category || null,
+      type:target.type,
+      pageid:page.pageid,
+      etag:page.etag,
+      body:removal.source,
+      status:removal.changed ? "ready" : "no_notes_section"
+    });
+  }
+  return {service:service,plan:plan};
+}
+
+function previewRemoveBadgeNotes() {
+  const result = getBadgeNotesRemovalPlan();
+  const summary = {
+    ok:result.plan.every(item => item.status === "ready" || item.status === "no_notes_section"),
+    write_performed:false,
+    target_count:result.plan.length,
+    ready_count:result.plan.filter(item => item.status === "ready").length,
+    already_clean_count:result.plan.filter(item => item.status === "no_notes_section").length,
+    skipped_count:result.plan.filter(item => item.status !== "ready" && item.status !== "no_notes_section").length,
+    results:result.plan.map(item => ({
+      name:item.name,
+      pageid:item.pageid || null,
+      type:item.type || null,
+      status:item.status
+    })),
+    note:"プレビューのみです。既存のバッジ31ページとテンプレートページ23を確認し、Wikiの編集は行っていません。"
+  };
+  Logger.log(JSON.stringify(summary,null,2));
+  return summary;
+}
+
+function removeBadgeNotes() {
+  const result = getBadgeNotesRemovalPlan();
+  const invalid = result.plan.filter(item => item.status !== "ready" && item.status !== "no_notes_section");
+  if (invalid.length) {
+    throw new Error("未確認の対象ページがあるため更新を中止しました: " + JSON.stringify(invalid.map(item => ({name:item.name,pageid:item.pageid || null,status:item.status}))));
+  }
+  const outcomes = [];
+  for (const item of result.plan) {
+    if (item.status === "no_notes_section") {
+      outcomes.push({name:item.name,pageid:item.pageid,status:"already_clean"});
+      continue;
+    }
+    const idempotencyKey = Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(
+        Utilities.DigestAlgorithm.SHA_256,
+        "remove-badge-notes:" + item.pageid + ":" + item.body
+      )
+    ).replace(/=+$/,"");
+    const response = UrlFetchApp.fetch("https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages/" + item.pageid,{
+      method:"put",
+      contentType:"application/json",
+      headers:{
+        Authorization:"Bearer " + result.service.getAccessToken(),
+        Accept:"application/json",
+        "User-Agent":"Badge-Wiki-Sync/1.0",
+        "If-Match":item.etag,
+        "Idempotency-Key":idempotencyKey
+      },
+      payload:JSON.stringify({body:item.body}),
+      muteHttpExceptions:true
+    });
+    const status = response.getResponseCode();
+    const responseText = response.getContentText();
+    if (status !== 200) {
+      outcomes.push({name:item.name,pageid:item.pageid,status:"update_failed",detail:"HTTP " + status + ": " + responseText});
+      continue;
+    }
+    const updatedPage = JSON.parse(responseText);
+    outcomes.push({
+      name:item.name,
+      pageid:item.pageid,
+      status:updatedPage.data && updatedPage.data.pageid === item.pageid ? "updated" : "update_result_unconfirmed"
+    });
+  }
+  const summary = {
+    ok:outcomes.every(item => item.status === "updated" || item.status === "already_clean"),
+    write_performed:true,
+    updated_count:outcomes.filter(item => item.status === "updated").length,
+    already_clean_count:outcomes.filter(item => item.status === "already_clean").length,
+    failed_count:outcomes.filter(item => item.status !== "updated" && item.status !== "already_clean").length,
+    results:outcomes
+  };
+  Logger.log(JSON.stringify(summary,null,2));
+  return summary;
+}
