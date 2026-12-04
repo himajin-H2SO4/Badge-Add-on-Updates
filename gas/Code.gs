@@ -565,71 +565,64 @@ function getAllAtwikiPages(service) {
   return pages;
 }
 
-function buildPlaytimeBadgePageSource(templateSource,badge,playtimeBadges) {
-  const hours = String(badge.condition).match(/(\d+)時間/);
+function getBadgeCategoryDescription(badge) {
+  const descriptions = {
+    play:"累計プレイ時間に応じて獲得できるバッジです。",
+    days:"連続してサーバーに参加した日数に応じて獲得できるバッジです。",
+    place:"ブロックの設置数に応じて獲得できるバッジです。",
+    move:"累計移動距離に応じて獲得できるバッジです。",
+    stamp:"スタンプの収集数に応じて獲得できるバッジです。",
+    secret:"隠しコマンドの発見数に応じて獲得できるバッジです。",
+    xmas:"クリスマスイベントに関連するバッジです。",
+    discord:"Discordアカウントとの連携に関するバッジです。"
+  };
+  return descriptions[badge.category] || null;
+}
 
-  if (!hours) {
-    throw new Error("プレイ時間を読み取れません: " + badge.name);
-  }
-
-  const related = playtimeBadges
+function buildBadgePageSource(templateSource,badge,relatedBadges) {
+  const description = getBadgeCategoryDescription(badge);
+  if (!description) throw new Error("概要を作成できないカテゴリです: " + badge.id);
+  if (!badge.condition || !badge.condition.trim()) throw new Error("入手条件がありません: " + badge.id);
+  const related = relatedBadges
     .filter(item => item.id !== badge.id)
     .map(item => "- [[" + item.name + "]]")
-    .join("\n");
-
-  let source = String(templateSource).replace(/\r\n/g,"\n");
+    .join("\\n");
+  let source = String(templateSource).replace(/\\r\\n/g,"\\n");
   const replacements = [
     ["*バッジ名","*" + badge.name],
-    ["アイコン画像【画像URLを記入。使用しない場合は削除】\n",""],
-    ["(概要)","累計プレイ時間に応じて獲得できるバッジです。"],
-    ["(入手条件)\n(複数ある場合は箇条書き)","累計プレイ時間が" + hours[1] + "時間に達する。"],
+    ["アイコン画像【画像URLを記入。使用しない場合は削除】\\n",""],
+    ["(概要)",description],
+    ["(入手条件)\\n(複数ある場合は箇条書き)",badge.condition + "。"],
     ["(ある場合はコツ 基本管理者が記述する)",""],
-    ["(備考)","プレイ時間はアドオンによって計測された累計時間です。"],
+    ["(備考)",""],
     ["(関連バッジのリンク)",related]
   ];
-
   for (const [before,after] of replacements) {
-    if (!source.includes(before)) {
-      throw new Error("テンプレート内に置換対象がありません: " + before);
-    }
+    if (!source.includes(before)) throw new Error("テンプレート内に置換対象がありません: " + before);
     source = source.replace(before,after);
   }
-
   return source;
 }
 
-function createPlaytimeBadgePages() {
+function createBadgePages() {
   const config = loadWikiInstructions();
-
-  if (!config.enabled) {
-    throw new Error("Wiki自動処理が無効になっています。");
-  }
-
-  const playtimeBadges = config.badges.filter(badge =>
+  if (!config.enabled) throw new Error("Wiki自動処理が無効になっています。");
+  const selectedBadges = config.badges.filter(badge =>
     badge &&
     typeof badge.id === "string" &&
-    /^play-[1-7]$/.test(badge.id) &&
     typeof badge.name === "string" &&
-    typeof badge.condition === "string"
+    typeof badge.condition === "string" &&
+    badge.hidden === false &&
+    typeof badge.category === "string"
   );
-
-  if (playtimeBadges.length !== 7) {
-    throw new Error("プレイ時間系バッジ7種類が正しく登録されていません。");
+  if (selectedBadges.length === 0) throw new Error("通常バッジが登録されていません。");
+  const ids = new Set(selectedBadges.map(badge => badge.id));
+  const names = new Set(selectedBadges.map(badge => badge.name));
+  if (ids.size !== selectedBadges.length || names.size !== selectedBadges.length) {
+    throw new Error("バッジのIDまたは名前が重複しています。");
   }
-
-  const ids = new Set(playtimeBadges.map(badge => badge.id));
-  const names = new Set(playtimeBadges.map(badge => badge.name));
-
-  if (ids.size !== 7 || names.size !== 7) {
-    throw new Error("プレイ時間系バッジのIDまたは名前が重複しています。");
-  }
-
   const service = getAtwikiService();
-
-  if (!service.hasAccess()) {
-    throw new Error("atwiki OAuth認証が確認できません。");
-  }
-
+  if (!service.hasAccess()) throw new Error("atwiki OAuth認証が確認できません。");
   const templateUrl = "https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages/23";
   const templateResponse = UrlFetchApp.fetch(templateUrl,{
     method:"get",
@@ -640,25 +633,17 @@ function createPlaytimeBadgePages() {
     },
     muteHttpExceptions:true
   });
-
   const templateStatus = templateResponse.getResponseCode();
   const templateText = templateResponse.getContentText();
-
-  if (templateStatus !== 200) {
-    throw new Error("テンプレート取得失敗 HTTP " + templateStatus + ": " + templateText);
-  }
-
+  if (templateStatus !== 200) throw new Error("テンプレート取得失敗 HTTP " + templateStatus + ": " + templateText);
   const template = JSON.parse(templateText);
-
   if (template.pageid !== 23 || typeof template.source !== "string" || !template.source.includes("(概要)") || !template.source.includes("(入手条件)")) {
     throw new Error("テンプレートページの内容を確認できません。");
   }
-
   const pages = getAllAtwikiPages(service);
   const existingNames = new Set(pages.map(page => page.pagename));
   const results = [];
-
-  for (const badge of playtimeBadges) {
+  for (const badge of selectedBadges) {
     if (existingNames.has(badge.name)) {
       results.push({
         id:badge.id,
@@ -668,15 +653,14 @@ function createPlaytimeBadgePages() {
       });
       continue;
     }
-
-    const body = buildPlaytimeBadgePageSource(template.source,badge,playtimeBadges);
+    const relatedBadges = selectedBadges.filter(item => item.category === badge.category);
+    const body = buildBadgePageSource(template.source,badge,relatedBadges);
     const idempotencyKey = Utilities.base64EncodeWebSafe(
       Utilities.computeDigest(
         Utilities.DigestAlgorithm.SHA_256,
-        "playtime-badge-page:" + badge.id + ":" + body
+        "badge-page:" + badge.id + ":" + body
       )
     ).replace(/=+$/,"");
-
     const createResponse = UrlFetchApp.fetch("https://w.atwiki.jp/_api/v1/wikis/badge-addon/pages",{
       method:"post",
       contentType:"application/json",
@@ -686,51 +670,34 @@ function createPlaytimeBadgePages() {
         "User-Agent":"Badge-Wiki-Sync/1.0",
         "Idempotency-Key":idempotencyKey
       },
-      payload:JSON.stringify({
-        pagename:badge.name,
-        body:body
-      }),
+      payload:JSON.stringify({pagename:badge.name,body:body}),
       muteHttpExceptions:true
     });
-
     const createStatus = createResponse.getResponseCode();
     const createText = createResponse.getContentText();
-
     if (createStatus !== 201) {
       if (createStatus === 409) {
-        results.push({
-          id:badge.id,
-          name:badge.name,
-          status:"skipped_conflict"
-        });
+        results.push({id:badge.id,name:badge.name,status:"skipped_conflict"});
         existingNames.add(badge.name);
         continue;
       }
       throw new Error("ページ作成失敗: " + badge.name + " HTTP " + createStatus + ": " + createText);
     }
-
     const created = JSON.parse(createText);
-
     if (!created.data || typeof created.data.pageid !== "number" || created.data.pagename !== badge.name) {
       throw new Error("作成結果を確認できません: " + badge.name + " / " + createText);
     }
-
     existingNames.add(badge.name);
-    results.push({
-      id:badge.id,
-      name:badge.name,
-      status:"created",
-      pageid:created.data.pageid
-    });
+    results.push({id:badge.id,name:badge.name,status:"created",pageid:created.data.pageid});
   }
-
   const result = {
     ok:true,
+    selected_count:selectedBadges.length,
     created_count:results.filter(item => item.status === "created").length,
     skipped_count:results.filter(item => item.status !== "created").length,
     results:results
   };
-
   Logger.log(JSON.stringify(result,null,2));
   return result;
 }
+
