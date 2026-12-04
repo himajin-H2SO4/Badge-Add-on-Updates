@@ -651,7 +651,8 @@ function getExistingBadgePageUpdatePlan() {
     }
     const source = page.source.replace(/\r\n/g,"\n");
     const expectedHeading = "*" + badge.name;
-    const lines = source.split("\n");
+    const leadingTrimmedSource = source.replace(/^(?:[\\t ]*\\n)+/,"");
+    const lines = leadingTrimmedSource.split("\n");
     const hasRemovableHeading = lines[0] === expectedHeading && lines[1] === "----";
     const alreadyInRequestedFormat = lines[0] === "### 概要";
     if (!hasRemovableHeading && !alreadyInRequestedFormat) {
