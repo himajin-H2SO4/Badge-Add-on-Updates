@@ -26,39 +26,267 @@
       "id": "play-1",
       "name": "はじめの一歩",
       "condition": "プレイ時間5時間",
-      "existing_page_id": 24
+      "category": "play",
+      "hidden": false
     },
     {
       "id": "play-2",
       "name": "常連プレイヤー",
       "condition": "プレイ時間10時間",
-      "existing_page_id": 25
+      "category": "play",
+      "hidden": false
     },
     {
       "id": "play-3",
       "name": "ベテランプレイヤー",
       "condition": "プレイ時間30時間",
-      "existing_page_id": 26
+      "category": "play",
+      "hidden": false
     },
     {
       "id": "play-4",
       "name": "熟練プレイヤー",
-      "condition": "プレイ時間50時間"
+      "condition": "プレイ時間50時間",
+      "category": "play",
+      "hidden": false
     },
     {
       "id": "play-5",
       "name": "伝説のプレイヤー",
-      "condition": "プレイ時間100時間"
+      "condition": "プレイ時間100時間",
+      "category": "play",
+      "hidden": false
     },
     {
       "id": "play-6",
       "name": "極めしプレイヤー",
-      "condition": "プレイ時間300時間"
+      "condition": "プレイ時間300時間",
+      "category": "play",
+      "hidden": false
     },
     {
       "id": "play-7",
       "name": "不朽のプレイヤー",
-      "condition": "プレイ時間500時間"
+      "condition": "プレイ時間500時間",
+      "category": "play",
+      "hidden": false
+    },
+    {
+      "id": "days-1",
+      "name": "連日参加者",
+      "condition": "3日連続で参加",
+      "category": "days",
+      "hidden": false
+    },
+    {
+      "id": "days-2",
+      "name": "常連の仲間入り",
+      "condition": "5日連続で参加",
+      "category": "days",
+      "hidden": false
+    },
+    {
+      "id": "days-3",
+      "name": "皆勤プレイヤー",
+      "condition": "7日連続で参加",
+      "category": "days",
+      "hidden": false
+    },
+    {
+      "id": "days-4",
+      "name": "継続の達人",
+      "condition": "10日連続で参加",
+      "category": "days",
+      "hidden": false
+    },
+    {
+      "id": "days-5",
+      "name": "不屈の常連",
+      "condition": "30日連続で参加",
+      "category": "days",
+      "hidden": false
+    },
+    {
+      "id": "days-6",
+      "name": "伝説の常連",
+      "condition": "60日連続で参加",
+      "category": "days",
+      "hidden": false
+    },
+    {
+      "id": "place-1",
+      "name": "建築初心者",
+      "condition": "ブロックを1個設置",
+      "category": "place",
+      "hidden": false
+    },
+    {
+      "id": "place-2",
+      "name": "建築家",
+      "condition": "ブロックを100個設置",
+      "category": "place",
+      "hidden": false
+    },
+    {
+      "id": "place-3",
+      "name": "建築の達人",
+      "condition": "ブロックを1,000個設置",
+      "category": "place",
+      "hidden": false
+    },
+    {
+      "id": "place-4",
+      "name": "建築マスター",
+      "condition": "ブロックを10,000個設置",
+      "category": "place",
+      "hidden": false
+    },
+    {
+      "id": "place-5",
+      "name": "大建築家",
+      "condition": "ブロックを100,000個設置",
+      "category": "place",
+      "hidden": false
+    },
+    {
+      "id": "place-6",
+      "name": "創造の神",
+      "condition": "ブロックを1,000,000個設置",
+      "category": "place",
+      "hidden": false
+    },
+    {
+      "id": "move-1",
+      "name": "旅の始まり",
+      "condition": "移動距離1,000ブロック",
+      "category": "move",
+      "hidden": false
+    },
+    {
+      "id": "move-2",
+      "name": "旅人",
+      "condition": "移動距離10,000ブロック",
+      "category": "move",
+      "hidden": false
+    },
+    {
+      "id": "move-4",
+      "name": "果てなき旅路",
+      "condition": "移動距離100,000ブロック",
+      "category": "move",
+      "hidden": false
+    },
+    {
+      "id": "move-3",
+      "name": "世界を駆ける者",
+      "condition": "移動距離1,000,000ブロック",
+      "category": "move",
+      "hidden": false
+    },
+    {
+      "id": "stamp-1",
+      "name": "スタンプ収集家 I",
+      "condition": "スタンプを3個集める",
+      "category": "stamp",
+      "hidden": false
+    },
+    {
+      "id": "stamp-2",
+      "name": "スタンプ収集家 II",
+      "condition": "スタンプを5個集める",
+      "category": "stamp",
+      "hidden": false
+    },
+    {
+      "id": "stamp-3",
+      "name": "スタンプ収集家 III",
+      "condition": "スタンプを7個集める",
+      "category": "stamp",
+      "hidden": false
+    },
+    {
+      "id": "stamp-4",
+      "name": "スタンプコンプリート",
+      "condition": "すべてのスタンプを集める",
+      "category": "stamp",
+      "hidden": false
+    },
+    {
+      "id": "secret-cmd-1",
+      "name": "隠しコマンド I",
+      "condition": "隠しコマンドを1種類発見",
+      "category": "secret",
+      "hidden": false
+    },
+    {
+      "id": "secret-cmd-2",
+      "name": "隠しコマンド II",
+      "condition": "隠しコマンドを2種類発見",
+      "category": "secret",
+      "hidden": false
+    },
+    {
+      "id": "secret-cmd-3",
+      "name": "隠しコマンド III",
+      "condition": "隠しコマンドを3種類発見",
+      "category": "secret",
+      "hidden": false
+    },
+    {
+      "id": "secret-cmd-4",
+      "name": "隠しコマンド IV",
+      "condition": "隠しコマンドを4種類発見",
+      "category": "secret",
+      "hidden": false
+    },
+    {
+      "id": "secret-cmd-5",
+      "name": "隠しコマンド V",
+      "condition": "隠しコマンドを5種類発見",
+      "category": "secret",
+      "hidden": false
+    },
+    {
+      "id": "xmas-bread",
+      "name": "パンマスター・クリスマスver",
+      "condition": "クリスマスパン10種類をすべて食べる",
+      "category": "xmas",
+      "hidden": false
+    },
+    {
+      "id": "xmas-santa",
+      "name": "あなたがサンタ?",
+      "condition": "指定されたサンタ装備をすべて着る",
+      "category": "xmas",
+      "hidden": false
+    },
+    {
+      "id": "xmas-present",
+      "name": "プレゼントをどうぞ",
+      "condition": "プレゼントボックスを10個すべて見つける",
+      "category": "xmas",
+      "hidden": false
+    },
+    {
+      "id": "xmas-visitor",
+      "name": "聖夜の訪問者",
+      "condition": "12月1日～25日にログインする",
+      "category": "xmas",
+      "hidden": false
+    },
+    {
+      "id": "xmas-snowman",
+      "name": "雪だるま職人",
+      "condition": "イベント期間中にスノーゴーレムを5体召喚する",
+      "category": "xmas",
+      "hidden": false
+    },
+    {
+      "id": "discord",
+      "name": "Discord連携",
+      "condition": "Discordで認証コードを連携する",
+      "category": "discord",
+      "hidden": false
     }
   ]
 }
