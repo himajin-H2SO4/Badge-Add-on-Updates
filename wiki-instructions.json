@@ -287,6 +287,181 @@
       "condition": "Discordで認証コードを連携する",
       "category": "discord",
       "hidden": false
+    },
+    {
+      "id": "secret-cmd-master",
+      "name": "隠しコマンド制覇",
+      "condition": "隠しコマンド I～V をすべて獲得",
+      "category": "secret",
+      "hidden": true
+    },
+    {
+      "id": "bread-master",
+      "name": "パンマスター",
+      "condition": "ネタパンアドオンのパンを100種類食べる",
+      "category": "bread",
+      "hidden": true
+    },
+    {
+      "id": "xmas-blessing",
+      "name": "聖夜の祝福",
+      "condition": "12月25日にログインする",
+      "category": "xmas",
+      "hidden": true
+    },
+    {
+      "id": "xmas-star",
+      "name": "お星さま",
+      "condition": "クリスマスイベント期間中に「cevent_star」タグが付与される場所へ到達する",
+      "category": "xmas",
+      "hidden": true
+    },
+    {
+      "id": "bug-1",
+      "name": "バグハンター I",
+      "condition": "不具合報告が1件承認される",
+      "category": "bug",
+      "hidden": true
+    },
+    {
+      "id": "bug-2",
+      "name": "バグハンター II",
+      "condition": "不具合報告が3件承認される",
+      "category": "bug",
+      "hidden": true
+    },
+    {
+      "id": "bug-3",
+      "name": "バグハンター III",
+      "condition": "不具合報告が5件承認される",
+      "category": "bug",
+      "hidden": true
+    },
+    {
+      "id": "collect-1",
+      "name": "バッジコレクター I",
+      "condition": "コレクター系バッジを除くバッジを10個獲得する",
+      "category": "collect",
+      "hidden": true
+    },
+    {
+      "id": "collect-2",
+      "name": "バッジコレクター II",
+      "condition": "コレクター系バッジを除くバッジを20個獲得する",
+      "category": "collect",
+      "hidden": true
+    },
+    {
+      "id": "collect-3",
+      "name": "バッジコレクター III",
+      "condition": "コレクター系バッジを除くバッジを30個獲得する",
+      "category": "collect",
+      "hidden": true
+    },
+    {
+      "id": "beta",
+      "name": "β版バッジテスト参加者",
+      "condition": "β版バッジテスト参加者として登録されたプレイヤーに付与される",
+      "category": "admin",
+      "hidden": true
+    },
+    {
+      "id": "op",
+      "name": "現役OP",
+      "condition": "サーバー内で現役OP権限を持つ",
+      "category": "admin",
+      "hidden": true
+    },
+    {
+      "id": "op-former",
+      "name": "元OP",
+      "condition": "現役OP権限を失い、過去にOP権限を持っていた記録がある",
+      "category": "admin",
+      "hidden": true
+    },
+    {
+      "id": "idea-1",
+      "name": "アイデアマン",
+      "condition": "採用されたバッジ案が1件",
+      "category": "idea",
+      "hidden": true
+    },
+    {
+      "id": "idea-2",
+      "name": "ひらめきの持ち主",
+      "condition": "採用されたバッジ案が5件",
+      "category": "idea",
+      "hidden": true
+    },
+    {
+      "id": "idea-3",
+      "name": "アイデアマスター",
+      "condition": "採用されたバッジ案が10件",
+      "category": "idea",
+      "hidden": true
+    },
+    {
+      "id": "idea-4",
+      "name": "伝説の企画者",
+      "condition": "採用されたバッジ案が15件",
+      "category": "idea",
+      "hidden": true
+    },
+    {
+      "id": "idea-5",
+      "name": "創造神",
+      "condition": "採用されたバッジ案が30件",
+      "category": "idea",
+      "hidden": true
+    },
+    {
+      "id": "grief-1",
+      "name": "街の英雄",
+      "condition": "承認された荒らし通報が1件",
+      "category": "grief",
+      "hidden": true
+    },
+    {
+      "id": "grief-2",
+      "name": "街の守護者",
+      "condition": "承認された荒らし通報が5件",
+      "category": "grief",
+      "hidden": true
+    },
+    {
+      "id": "grief-3",
+      "name": "正義の番人",
+      "condition": "承認された荒らし通報が10件",
+      "category": "grief",
+      "hidden": true
+    },
+    {
+      "id": "grief-4",
+      "name": "街の守り神",
+      "condition": "承認された荒らし通報が15件",
+      "category": "grief",
+      "hidden": true
+    },
+    {
+      "id": "grief-5",
+      "name": "伝説の守護者",
+      "condition": "承認された荒らし通報が30件",
+      "category": "grief",
+      "hidden": true
+    },
+    {
+      "id": "unhealthy",
+      "name": "不健康",
+      "condition": "指定された危険なパン53種類をすべて食べる",
+      "category": "bread",
+      "hidden": true
+    },
+    {
+      "id": "server-head",
+      "name": "鯖主大量発生",
+      "condition": "プレイヤーヘッドを頭に装備する",
+      "category": "misc",
+      "hidden": true
     }
   ]
 }
